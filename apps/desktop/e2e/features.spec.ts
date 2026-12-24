@@ -1145,4 +1145,14 @@ test.describe('browser identity', () => {
     expect(top).not.toMatch(/Electron|Velair/);
     expect(await framed?.evaluate(() => navigator.userAgent)).toBe(top);
   });
+
+  test('pages are not offered the Document Picture-in-Picture API, which cannot open a window', async ({
+    velair,
+    fixtures,
+  }) => {
+    await velair.openTab(`${fixtures}/page/NoDocumentPip`);
+    const page = await velair.tabPage('/page/NoDocumentPip');
+    expect(await page.evaluate(() => 'documentPictureInPicture' in window)).toBe(false);
+    expect(await page.evaluate(() => document.pictureInPictureEnabled)).toBe(true);
+  });
 });

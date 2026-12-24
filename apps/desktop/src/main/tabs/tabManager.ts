@@ -247,6 +247,9 @@ export class TabManager {
       enableWebSQL: false,
       // Chromium's built-in PDF viewer.
       plugins: true,
+      // Electron exposes `documentPictureInPicture` but `requestWindow()` always rejects ("no
+      // window"): YouTube's signed-in player trusts the API and ends up with no player on the page.
+      disableBlinkFeatures: 'DocumentPictureInPictureAPI',
     };
   }
 
