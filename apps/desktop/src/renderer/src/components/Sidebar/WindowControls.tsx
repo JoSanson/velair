@@ -4,7 +4,7 @@ import { useT } from '../../lib/i18n';
 import styles from './WindowControls.module.css';
 
 /** macOS close / minimise / full screen, tinted with the Space at rest and coloured on hover. */
-export function WindowControls() {
+export function WindowControls({ expandLabel }: { expandLabel?: string }) {
   const t = useT();
   const [active, setActive] = useState(true);
   useEffect(() => velair.on('window/active', setActive), []);
@@ -33,7 +33,8 @@ export function WindowControls() {
       <button
         className={`${styles.light} ${styles.fullscreen}`}
         tabIndex={-1}
-        aria-label={t('shell.navBar.fullscreen')}
+        aria-label={expandLabel ?? t('shell.navBar.fullscreen')}
+        data-testid="window-expand"
         // Option-click zooms instead, as on the native button.
         onClick={(e) => void invoke('window/action', { action: e.altKey ? 'maximize' : 'fullscreen' })}
       >

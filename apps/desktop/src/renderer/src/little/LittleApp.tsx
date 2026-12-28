@@ -3,6 +3,7 @@ import type { LittleState } from '@velair/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Favicon } from '../components/Favicon';
 import { Icon } from '../components/Icon';
+import { WindowControls } from '../components/Sidebar/WindowControls';
 import { invoke, isMac, velair } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { connectStore, useShell } from '../lib/store';
@@ -23,6 +24,16 @@ export function LittleApp() {
     void invoke('little/state', undefined).then((s) => s && setLittle(s));
     return velair.on('little/changed', setLittle);
   }, []);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      velair.on('ui/command', ({ id }) => {
+        // Chromium only re-sends draggable regions when they change (see the shell's sentinel).
+        const el = sentinelRef.current;
+        if (id === 'refreshDragRegions' && el) el.dataset.tick = el.dataset.tick === '1' ? '2' : '1';
+      }),
+    [],
+  );
   const theme = core.spaces[core.activeSpaceId]?.theme;
   useEffect(() => {
     if (theme) applyTheme(theme, systemPrefersDark(), useShell.getState().prefs.theme);
@@ -43,7 +54,9 @@ export function LittleApp() {
   const send = (spaceId: string | null): void => void invoke('little/sendToMain', { spaceId });
 
   return (
-    <div className={`${styles.bar} drag`} data-inset={isMac ? 'mac' : 'none'} data-testid="little-bar">
+    <div className={`${styles.bar} drag`} data-testid="little-bar">
+      <div ref={sentinelRef} className={`${styles.sentinel} drag`} aria-hidden="true" />
+      {isMac && <WindowControls expandLabel={t('shell.little.attach')} />}
       <div className={`${styles.nav} no-drag`}>
         <button
           className={styles.btn}
@@ -86,6 +99,7 @@ export function LittleApp() {
       ) : (
         <button
           className={`${styles.url} no-drag`}
+          data-window-drag
           onClick={() => {
             setInput(little?.url ?? '');
             setEditing(true);

@@ -1,6 +1,6 @@
 import { isEphemeralSpace, normalizeText, rootSpaceId, SEARCH_ENGINES, tokenize } from '@velair/core';
 import { pagePrefsPatch, type ShellSnapshot } from '@velair/shared';
-import { app, dialog, session, shell } from 'electron';
+import { app, dialog, screen, session, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { openLocalFile, runCommand, savePageAs } from '../commands';
 import { flushStateNow } from '../index';
@@ -18,6 +18,7 @@ import { channel, UNRESERVED_SHORTCUTS, resolveShortcuts, unreservedOf } from '@
 import { WEB_STORE_URL } from '../extensions';
 import { existsSync } from 'node:fs';
 import { TearOff } from '../windows/tearOff';
+import { WindowDrag } from '../windows/windowDrag';
 import { activateInWindow } from '../tabs/shadows';
 
 const UNRESERVED_IDS = new Set(UNRESERVED_SHORTCUTS.map((s) => s.id));
@@ -136,6 +137,22 @@ export function registerCoreHandlers(ctx: AppContext): void {
     dataUrl: await tabs.capture(tabId, width),
   }));
 
+  const windowDrag = new WindowDrag(() => screen.getCursorScreenPoint());
+  handle('window/drag', 'shell', ({ phase }, event) => {
+    if (phase === 'move') windowDrag.move();
+    else if (phase === 'end') windowDrag.end();
+    else {
+      const fromSidebar = overlay.view?.webContents.id === event.sender.id;
+      const win =
+        windows.littleFor(event.sender.id)?.win ??
+        windows.byShell(event.sender)?.win ??
+        (fromSidebar ? overlay.host?.win : undefined);
+      // The hover sidebar closes when the pointer leaves it, and the window lags a frame behind.
+      if (win) windowDrag.start(win, fromSidebar ? overlay.sidebarHold.hold() : null);
+    }
+    return undefined;
+  });
+
   const tearOff = new TearOff(ctx);
   handle('tab/dragOut', 'shell', async (req, event) => {
     await tearOff.drag(req, event.sender);
@@ -154,6 +171,18 @@ export function registerCoreHandlers(ctx: AppContext): void {
   handle('window/action', 'shell', ({ action }, event) => {
     if (action === 'new') {
       void ctx.openWindow();
+      return undefined;
+    }
+    const little = windows.littleFor(event.sender.id);
+    if (little) {
+      if (action === 'close') little.win.close();
+      if (action === 'minimize') little.win.minimize();
+      if (action === 'maximize') {
+        if (little.win.isMaximized()) little.win.unmaximize();
+        else little.win.maximize();
+      }
+      // The green button: the page joins the main window this one is in front of.
+      if (action === 'fullscreen') little.sendToMain(null);
       return undefined;
     }
     const win = (

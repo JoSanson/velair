@@ -4,6 +4,7 @@ import { screen, type BrowserWindow, type Rectangle, type WebContents } from 'el
 import type { PrefsStore } from '../prefs';
 import type { LittleWindow } from './littleWindow';
 import { MainWindow } from './mainWindow';
+import { windowUnder } from './windowUnder';
 
 /**
  * Every main window shows one Space. A Space already shown elsewhere is shown through a per-window
@@ -47,6 +48,18 @@ export class WindowManager {
   byShell(wc: WebContents): MainWindow | undefined {
     for (const mw of this.all()) if (mw.win.webContents.id === wc.id) return mw;
     return undefined;
+  }
+
+  /** The main window a floating window at `rect` is in front of (see `windowUnder`). */
+  under(rect: Rectangle): MainWindow | undefined {
+    const stack = [...new Set([...this.focusOrder, ...this.windows.keys()])]
+      .map((id) => this.byId(id))
+      .filter((mw): mw is MainWindow => !!mw && mw.win.isVisible() && !mw.win.isMinimized())
+      .map((mw) => {
+        const bounds = mw.win.getBounds();
+        return { mw, bounds, display: screen.getDisplayMatching(bounds).id };
+      });
+    return windowUnder(rect, screen.getDisplayMatching(rect).id, stack)?.mw ?? this.main ?? undefined;
   }
 
   windowForSpace(spaceId: Id): MainWindow | undefined {

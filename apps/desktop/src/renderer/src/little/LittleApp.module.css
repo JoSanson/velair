@@ -6,10 +6,20 @@
   padding: 0 10px;
   background: var(--sidebar-bg);
   color: var(--fg);
+  position: relative;
 }
 
-.bar[data-inset='mac'] {
-  padding-left: 80px;
+.sentinel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.sentinel[data-tick='2'] {
+  height: 2px;
 }
 
 .nav {

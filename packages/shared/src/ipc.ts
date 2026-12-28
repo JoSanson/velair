@@ -374,6 +374,8 @@ export interface IpcInvokeMap {
     res: undefined;
   };
   'window/isFullscreen': { req: undefined; res: boolean };
+  /** Moves the sender's window with the pointer, where an OS drag region cannot do it. */
+  'window/drag': { req: { phase: 'start' | 'move' | 'end' }; res: undefined };
   'little/sendToMain': { req: { spaceId: Id | null }; res: undefined };
   'little/action': {
     req: { action: 'back' | 'forward' | 'reload' | 'stop' | 'navigate' | 'close'; input?: string };
