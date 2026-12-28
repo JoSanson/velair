@@ -1,4 +1,4 @@
-import type { OverlayKind, OverlayState } from '@velair/shared';
+import type { OverlayKind, OverlayState, ZoomHudPayload } from '@velair/shared';
 import { screen, WebContentsView } from 'electron';
 import { preloadPath, rendererUrl } from './context';
 import { HoverHold } from './hoverHold';
@@ -10,6 +10,8 @@ import type { WindowManager } from './windows/windowManager';
 const EXIT_MS = 110;
 /** The floating sidebar slides fully out on a spring before its view is detached. */
 const SIDEBAR_EXIT_MS = 420;
+
+const ZOOM_HUD = { width: 200, height: 72 };
 
 /**
  * A single transparent WebContentsView layered above the tab views of whichever window is being
@@ -68,8 +70,10 @@ export class OverlayManager {
   show(kind: OverlayKind, payload: unknown = null, target?: MainWindow): void {
     const mw = target ?? this.windows.main;
     if (!mw || !this.view || mw.win.isDestroyed()) return;
-    // A toast never replaces something the user is interacting with.
-    if (kind === 'toast' && this.visible) return;
+    // A toast or the zoom indicator never replaces something the user is interacting with; one
+    // gives way to the other, the newest being what just happened.
+    const passive = (k: OverlayKind): boolean => k === 'toast' || k === 'zoom';
+    if (passive(kind) && this.visible && !passive(this.current.kind)) return;
     if (this.detachTimer) {
       clearTimeout(this.detachTimer);
       this.detachTimer = null;
@@ -205,7 +209,7 @@ export class OverlayManager {
   }
 
   /**
-   * Passive overlays (autofill popover, save-password chip, toast) only cover their own rectangle so
+   * Passive overlays (autofill popover, save-password chip, toast, zoom indicator) only cover their own rectangle so
    * the page underneath keeps receiving clicks and keystrokes; everything else covers the window.
    */
   static boundsFor(current: OverlayState, width: number, height: number): Electron.Rectangle {
@@ -235,6 +239,11 @@ export class OverlayManager {
       return clamp({ x: (width - 540) / 2, y: 12, width: 540, height: 64 });
     if (current.kind === 'toast')
       return clamp({ x: (width - 420) / 2, y: height - 72, width: 420, height: 56 });
+    if (current.kind === 'zoom') {
+      // Top centre of the page it applies to (a split pane has its own), with room for the shadow.
+      const centre = (current.payload as ZoomHudPayload | null)?.x ?? width / 2;
+      return clamp({ x: centre - ZOOM_HUD.width / 2, y: 0, width: ZOOM_HUD.width, height: ZOOM_HUD.height });
+    }
     return { x: 0, y: 0, width, height };
   }
 

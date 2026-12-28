@@ -18,7 +18,7 @@ import {
   type TabPatch,
 } from '@velair/core';
 import { PendingBypass } from '../bypass';
-import { paneRects, type OpenUrlRequest } from '@velair/shared';
+import { paneRects, ZOOM_MAX, ZOOM_MIN, type OpenUrlRequest } from '@velair/shared';
 import { WebContentsView, type Rectangle, type WebContents } from 'electron';
 import { preloadPath } from '../context';
 import { emit, trustPage } from '../ipc/typed';
@@ -768,7 +768,7 @@ export class TabManager {
   }
 
   setZoom(tabId: Id, zoom: number): number {
-    const clamped = Math.min(5, Math.max(0.25, Math.round(zoom * 100) / 100));
+    const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 100) / 100));
     const wc = this.webContents(tabId);
     wc?.setZoomFactor(clamped);
     this.patch(tabId, { zoom: clamped });
@@ -783,10 +783,11 @@ export class TabManager {
     return clamped;
   }
 
-  zoomBy(tabId: Id, delta: number): void {
+  /** Returns the level before and after, for the indicator. */
+  zoomBy(tabId: Id, delta: number): { previous: number; zoom: number } | null {
     const tab = this.state.tabs[tabId];
-    if (!tab) return;
-    this.setZoom(tabId, delta === 0 ? 1 : tab.zoom + delta);
+    if (!tab) return null;
+    return { previous: tab.zoom, zoom: this.setZoom(tabId, delta === 0 ? 1 : tab.zoom + delta) };
   }
 
   print(tabId: Id): void {

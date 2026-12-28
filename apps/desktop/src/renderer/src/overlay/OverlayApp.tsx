@@ -1,4 +1,4 @@
-import { Spring, SPRING_CRISP } from '@velair/shared';
+import { Spring, SPRING_CRISP, type ZoomHudPayload } from '@velair/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Sidebar } from '../components/Sidebar/Sidebar';
 import { invoke, velair } from '../lib/api';
@@ -23,6 +23,7 @@ import type {
 import { SpaceEditor, type SpaceEditorPayload } from './SpaceEditor';
 import { SpacesPalette } from './SpacesPalette';
 import { Switcher, type SwitcherPayload } from './Switcher';
+import { ZoomHud } from './ZoomHud';
 import styles from './OverlayApp.module.css';
 
 export function OverlayApp() {
@@ -104,6 +105,7 @@ export function OverlayApp() {
       {view.kind === 'toast' && (
         <OverlayToast text={String((view.payload as { text?: string } | null)?.text ?? '')} />
       )}
+      {view.kind === 'zoom' && <ZoomHud payload={view.payload as ZoomHudPayload} />}
       {view.kind === 'sidebar' && (
         <FloatingSidebar
           width={sidebarWidth}

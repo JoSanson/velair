@@ -11,7 +11,10 @@ import {
 import { clipboard, dialog } from 'electron';
 import { pathToFileURL } from 'node:url';
 import type { AppContext } from './context';
+import type { ZoomHudPayload } from '@velair/shared';
 import { emit } from './ipc/typed';
+
+let zoomSeq = 0;
 
 /** Commands triggered by menu accelerators, the command bar or the shell. Runs in main. */
 let switcherSeq = 0;
@@ -83,14 +86,18 @@ export function runCommand(ctx: AppContext, id: string, payload?: unknown): void
       toShell('findInPage');
       return;
     case 'zoomIn':
-      if (activeId) tabs.zoomBy(activeId, 0.1);
-      return;
     case 'zoomOut':
-      if (activeId) tabs.zoomBy(activeId, -0.1);
+    case 'zoomReset': {
+      if (!activeId) return;
+      const change = tabs.zoomBy(activeId, id === 'zoomIn' ? 0.1 : id === 'zoomOut' ? -0.1 : 0);
+      const mw = tabs.windowOf(activeId);
+      const page = tabs.view(activeId)?.getBounds();
+      if (!change || !mw || !page) return;
+      // Nothing else tells the user the keystroke landed: the page may look the same at 110 %.
+      const payload: ZoomHudPayload = { ...change, seq: ++zoomSeq, x: page.x + page.width / 2 };
+      ctx.overlay.show('zoom', payload, mw);
       return;
-    case 'zoomReset':
-      if (activeId) tabs.zoomBy(activeId, 0);
-      return;
+    }
     case 'devtools':
       if (activeId) tabs.toggleDevTools(activeId);
       return;
