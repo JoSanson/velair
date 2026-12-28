@@ -8,6 +8,18 @@ async function openLittle(velair: VelairApp, url: string): Promise<{ bar: Page; 
   return { bar, page: await velair.tabPage(new URL(url).pathname) };
 }
 
+/** The green button where the bar draws window controls (macOS); the same request elsewhere. */
+async function attach(bar: Page): Promise<void> {
+  const button = bar.getByTestId('window-expand');
+  if ((await button.count()) > 0) return button.click();
+  await bar.evaluate(() =>
+    (window as unknown as { velair: { invoke: (c: string, r: unknown) => Promise<unknown> } }).velair.invoke(
+      'window/action',
+      { action: 'fullscreen' },
+    ),
+  );
+}
+
 test('dragging the address pill moves the window instead of editing the address', async ({
   velair,
   fixtures,
@@ -43,7 +55,7 @@ test('the green button moves the live page into the main window behind', async (
   await page.evaluate(() => {
     (window as unknown as { kept: string }).kept = 'same page';
   });
-  await bar.getByTestId('window-expand').click();
+  await attach(bar);
   await expect
     .poll(async () => {
       const s = await velair.state();
@@ -82,7 +94,7 @@ test('with two main windows the page joins the one the mini window is in front o
     `const first = __velair.ctx.windows.all()[0].win.getBounds();
      [...__velair.ctx.windows.littles][0].win.setBounds({ x: first.x + 20, y: first.y + 40, width: 360, height: 320 });`,
   );
-  await bar.getByTestId('window-expand').click();
+  await attach(bar);
   await expect
     .poll(async () => {
       const s = await velair.state();
