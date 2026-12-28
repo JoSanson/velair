@@ -69,6 +69,29 @@ export function startFixtureServer(): Promise<{ server: Server; url: string }> {
       res.end(pdf);
       return;
     }
+    if (p === '/mail') {
+      // The ways a webmail opens an attachment: a new-tab link that turns into a download, and a
+      // blank window the page then navigates once it has the file's address.
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(
+        '<!doctype html><title>Mail</title><a id="att" target="_blank" href="/att?disp=safe">report.bin</a><button id="late">preview</button><button id="write">print</button><button id="fetch">download</button><script>document.getElementById("fetch").onclick=()=>{const w=window.open("","_blank");setTimeout(()=>{w.location.href="/att?disp=safe"},150)};document.getElementById("late").onclick=()=>{const w=window.open("","_blank");window.opened=!!w;setTimeout(()=>{w.location.href="/page/Attachment"},150)};document.getElementById("write").onclick=()=>{const w=window.open("about:blank");w.document.write("<title>Written</title><h1 id=w>written by opener</h1>");w.document.close()}</script>',
+      );
+      return;
+    }
+    if (p === '/att') {
+      res.writeHead(302, { Location: '/att-file' });
+      res.end();
+      return;
+    }
+    if (p === '/att-file') {
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': 'attachment; filename="report.bin"',
+        'Content-Length': '5',
+      });
+      res.end('hello');
+      return;
+    }
     if (p === '/login') {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(

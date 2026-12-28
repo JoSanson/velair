@@ -174,9 +174,10 @@ export class TabManager {
    * Opens a new core tab backed by an already-loaded view (peek → "open as tab"). The view is
    * registered before the dispatch so reconcile attaches it instead of creating a second one.
    */
-  openWithView(tab: Tab, view: WebContentsView): void {
+  openWithView(tab: Tab, view: WebContentsView, activate = true): void {
     const wc = view.webContents;
     if (wc.isDestroyed()) return;
+    view.setBackgroundColor('#ffffff');
     this.views.set(tab.id, view);
     this.wire(tab.id, wc);
     for (const hook of this.viewHooks) hook(tab.id, wc);
@@ -191,7 +192,7 @@ export class TabManager {
         canGoBack: wc.navigationHistory.canGoBack(),
         canGoForward: wc.navigationHistory.canGoForward(),
       },
-      activate: true,
+      activate,
     });
   }
 
@@ -590,7 +591,7 @@ export class TabManager {
       });
     });
     wc.setWindowOpenHandler(({ url, disposition }) => {
-      if (!/^(https?|mailto|tel|about):/i.test(url)) {
+      if (!/^(https?|mailto|tel|about|blob):/i.test(url)) {
         if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !/^(javascript|file|velair|data|blob):/i.test(url))
           this.onExternalScheme?.(id, url);
         return { action: 'deny' };
@@ -616,13 +617,22 @@ export class TabManager {
           },
         };
       }
-      this.openUrl({
-        input: url,
-        activate: disposition !== 'background-tab',
-        spaceId: tab?.spaceId ?? this.state.activeSpaceId,
-        noAtc: true,
-      });
-      return { action: 'deny' };
+      // The new tab is the opener's real child: a page that opens a blank window and then navigates
+      // or writes into it (webmail attachments, print views, payment redirects) needs the handle
+      // `window.open()` returns, which a denied request never gives.
+      const spaceId = tab?.spaceId ?? this.state.activeSpaceId;
+      return {
+        action: 'allow',
+        createWindow: (options) => {
+          const view = new WebContentsView(options);
+          this.openWithView(
+            createTab({ url: /^about:/i.test(url) ? '' : url, spaceId }),
+            view,
+            disposition !== 'background-tab',
+          );
+          return view.webContents;
+        },
+      };
     });
   }
 

@@ -214,7 +214,7 @@ async function boot(): Promise<void> {
   downloads.onStarted = (wc, filename) => {
     const id = tabIdOfWc(wc.id);
     // A navigation that became a download leaves an empty tab behind: close it, keep the user's page.
-    if (id && !wc.getURL() && Object.keys(store.state.tabs).length > 1)
+    if (id && /^(about:blank)?$/.test(wc.getURL()) && Object.keys(store.state.tabs).length > 1)
       store.dispatch({ type: 'tab/close', id, now: Date.now() });
     // A download only shows progress on the Library button and a toast; opening the Library stays
     // the user's call.
