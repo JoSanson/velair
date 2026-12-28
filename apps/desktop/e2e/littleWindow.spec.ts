@@ -12,12 +12,15 @@ async function openLittle(velair: VelairApp, url: string): Promise<{ bar: Page; 
 async function attach(bar: Page): Promise<void> {
   const button = bar.getByTestId('window-expand');
   if ((await button.count()) > 0) return button.click();
-  await bar.evaluate(() =>
-    (window as unknown as { velair: { invoke: (c: string, r: unknown) => Promise<unknown> } }).velair.invoke(
+  // The window closes as the page leaves it, so there is no answer to wait for.
+  await bar.evaluate(() => {
+    (window as unknown as { velair: { send: (c: string, r: unknown) => void } }).velair.send(
       'window/action',
-      { action: 'fullscreen' },
-    ),
-  );
+      {
+        action: 'fullscreen',
+      },
+    );
+  });
 }
 
 test('dragging the address pill moves the window instead of editing the address', async ({
