@@ -6,6 +6,10 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Zooming with the keyboard briefly shows the level at the top of the page, with a meter that tells how far from 100 % it is.
+
 ## [0.5.14] - 2026-12-28
 
 ### Fixed
