@@ -75,6 +75,8 @@ export const menu = {
   'menu.context.savePageAs': 'Enregistrer la page sous…',
   'menu.context.viewSource': 'Afficher le code source',
   'menu.context.inspect': 'Inspecter l’élément',
+  'menu.capture.screens': 'Écrans',
+  'menu.capture.windows': 'Fenêtres',
   'menu.toast.downloading': 'Téléchargement de {filename}',
   'menu.toast.dangerous': '{filename} peut exécuter des programmes sur votre ordinateur.',
   'menu.toast.keep': 'Conserver',

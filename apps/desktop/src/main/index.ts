@@ -52,7 +52,7 @@ import { CredentialsManager } from './credentials';
 import { SafeBrowsing } from './safeBrowsing';
 import { ExternalLinkManager } from './externalLinks';
 import { PasskeyPrompts } from './passkeys';
-import { setPasskeyChooser, setPermissionDecider } from './security';
+import { setCaptureLabels, setPasskeyChooser, setPermissionDecider } from './security';
 import { PrefsStore } from './prefs';
 import { installInternalProtocol, registerInternalScheme } from './protocol';
 import { hardenSession, installAppSecurity } from './security';
@@ -456,6 +456,10 @@ async function boot(): Promise<void> {
   installInternalProtocol(session.defaultSession, rendererDir, devUrl, serveFavicon);
   hardenSession(session.defaultSession);
   setPermissionDecider((origin, permission, wcId) => permissions.decide(origin, permission, wcId));
+  setCaptureLabels(() => ({
+    screens: i18n.t('menu.capture.screens'),
+    windows: i18n.t('menu.capture.windows'),
+  }));
   tabs.onViewCreated((_id, wc) => {
     boosts.attach(wc);
     wc.on('did-navigate', () => blocker.resetTab(wc.id));
