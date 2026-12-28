@@ -6,3 +6,4 @@ export * from './layout';
 export * from './i18n';
 export * from './siteSearch';
 export * from './spring';
+export * from './zoom';

@@ -26,6 +26,7 @@ export const overlay = {
   'overlay.commandBar.footer.background': 'Background tab',
   'overlay.commandBar.footer.remove': 'Remove from history',
   'overlay.commandBar.footer.commands': 'Commands',
+  'overlay.zoom.label': 'Zoom {level}',
   'overlay.toast.copied': 'Copied {text}',
   'overlay.command.newSpace': 'New space',
   'overlay.command.splitView': 'Split view',

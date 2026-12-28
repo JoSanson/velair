@@ -522,6 +522,7 @@ export type OverlayKind =
   | 'externalPrompt'
   | 'passkeyPrompt'
   | 'toast'
+  | 'zoom'
   | 'autofill'
   | 'savePassword'
   | 'siteControl'

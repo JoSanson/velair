@@ -28,6 +28,7 @@ export const overlay = {
   'overlay.commandBar.footer.background': 'En arrière-plan',
   'overlay.commandBar.footer.remove': 'Retirer de l’historique',
   'overlay.commandBar.footer.commands': 'Commandes',
+  'overlay.zoom.label': 'Zoom {level}',
   'overlay.toast.copied': '{text} copié',
   'overlay.command.newSpace': 'Nouvel espace',
   'overlay.command.splitView': 'Vue partagée',

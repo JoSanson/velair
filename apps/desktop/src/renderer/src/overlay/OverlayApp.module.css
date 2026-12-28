@@ -33,6 +33,7 @@
 .root[data-kind='externalPrompt'] .backdrop,
 .root[data-kind='passkeyPrompt'] .backdrop,
 .root[data-kind='toast'] .backdrop,
+.root[data-kind='zoom'] .backdrop,
 .root[data-kind='autofill'] .backdrop,
 .root[data-kind='savePassword'] .backdrop,
 .root[data-kind='updateNotes'] .backdrop {
@@ -53,7 +54,8 @@
   animation: none !important;
 }
 
-.root[data-kind='toast'] {
+.root[data-kind='toast'],
+.root[data-kind='zoom'] {
   pointer-events: none;
 }
 
