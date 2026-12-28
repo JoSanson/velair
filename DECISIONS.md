@@ -508,3 +508,21 @@ Left open, knowingly:
   cannot ship in an open-source binary, hence a relay server.
 The patch on electron-chrome-extensions makes a version bump of that library fail to install until
 the patch is redone or the check exists upstream: intended.
+
+## D050 — Screen sharing goes to the system picker where there is one
+`getDisplayMedia()` shared the primary screen without asking which. On macOS 15+ Electron's
+`useSystemPicker` hands the request to the system picker (screens, windows, apps); picking there is
+the consent, so Velair's own per-site question is skipped (a site blocked in Settings stays
+blocked). Elsewhere Velair still asks once per site, then shows a native menu of every screen (under
+its display name) and window. A custom picker with thumbnails was not built: the menu covers the
+case with no new surface. System audio on macOS needs `NSAudioCaptureUsageDescription`, added to the
+packaged app.
+
+## D051 — Windows can be moved from the page, and the mini window's green button attaches it
+`-webkit-app-region: drag` stays the normal way to move a window, but a page view can shadow the
+shell's regions (the 80 ms nudge of 13.3 does not always win) and the hover sidebar cannot have any.
+Where a `.drag` area's press reaches the page, the renderer asks main to move the window
+(`window/drag`); main reads the cursor itself, because a page's screen coordinates follow the
+window and feed back. The mini window draws its own controls like the main window. Its green button
+is not full screen: it moves the live page (no reload) into the main window it covers most, else the
+most recent one on its display. Torn-off windows are ordinary main windows and keep full screen.

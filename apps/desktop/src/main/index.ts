@@ -52,7 +52,7 @@ import { CredentialsManager } from './credentials';
 import { SafeBrowsing } from './safeBrowsing';
 import { ExternalLinkManager } from './externalLinks';
 import { PasskeyPrompts } from './passkeys';
-import { setPasskeyChooser, setPermissionDecider } from './security';
+import { setCaptureLabels, setPasskeyChooser, setPermissionDecider } from './security';
 import { PrefsStore } from './prefs';
 import { installInternalProtocol, registerInternalScheme } from './protocol';
 import { hardenSession, installAppSecurity } from './security';
@@ -214,7 +214,7 @@ async function boot(): Promise<void> {
   downloads.onStarted = (wc, filename) => {
     const id = tabIdOfWc(wc.id);
     // A navigation that became a download leaves an empty tab behind: close it, keep the user's page.
-    if (id && !wc.getURL() && Object.keys(store.state.tabs).length > 1)
+    if (id && /^(about:blank)?$/.test(wc.getURL()) && Object.keys(store.state.tabs).length > 1)
       store.dispatch({ type: 'tab/close', id, now: Date.now() });
     // A download only shows progress on the Library button and a toast; opening the Library stays
     // the user's call.
@@ -456,6 +456,10 @@ async function boot(): Promise<void> {
   installInternalProtocol(session.defaultSession, rendererDir, devUrl, serveFavicon);
   hardenSession(session.defaultSession);
   setPermissionDecider((origin, permission, wcId) => permissions.decide(origin, permission, wcId));
+  setCaptureLabels(() => ({
+    screens: i18n.t('menu.capture.screens'),
+    windows: i18n.t('menu.capture.windows'),
+  }));
   tabs.onViewCreated((_id, wc) => {
     boosts.attach(wc);
     wc.on('did-navigate', () => blocker.resetTab(wc.id));

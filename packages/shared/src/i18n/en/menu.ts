@@ -73,6 +73,8 @@ export const menu = {
   'menu.context.savePageAs': 'Save page as…',
   'menu.context.viewSource': 'View page source',
   'menu.context.inspect': 'Inspect element',
+  'menu.capture.screens': 'Screens',
+  'menu.capture.windows': 'Windows',
   'menu.toast.downloading': 'Downloading {filename}',
   'menu.toast.dangerous': '{filename} can run programs on your computer.',
   'menu.toast.keep': 'Keep',

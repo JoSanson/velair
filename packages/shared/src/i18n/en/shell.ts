@@ -92,6 +92,7 @@ export const shell = {
     '{boosts, plural, one {# boost} other {# boosts}} · {zapped} zapped element(s)',
   'shell.siteControl.profile': 'Profile: {name}',
   'shell.siteControl.defaultProfile': 'Default profile',
+  'shell.little.attach': 'Open in the window behind',
   'shell.little.stop': 'Stop',
   'shell.little.sendTo': 'Send to {name}',
   'shell.little.chooseSpace': 'Choose space',

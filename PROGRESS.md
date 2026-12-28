@@ -133,6 +133,11 @@ A box is checked only with: test green + app launched & screenshot inspected + c
 ## 15 Command bar intelligence (D040)
 - [ ] 15.1 Omnibox engine (typos, accents, word order, frecency, adaptive history, one row per page, inline completion with port, instant answers, `>` / `?` scopes, Spaces and move-to-Space, every shortcut as a command, grouped empty state, stable list, ⇧↵ split, ⌘↵ background, ⇧⌫ forget) — unit green (core 97 % lines, omnibox 98 %, `historyRepo.test.ts` on real SQLite), lint/typecheck/format/bundle green; e2e `omnibox.spec.ts` + updated completion test written, NOT run yet (owner runs e2e on demand), screenshots 40–43 pending.
 
+## 16 Detached windows, page-opened tabs, screen sharing
+- [x] 16.1 Tabs a page opens keep their opener (blank-then-navigate, written-into windows, blank-then-download) — e2e `attachments.spec.ts` (4), commit 499115b
+- [x] 16.2 Screen sharing: system picker on macOS 15+, screen/window menu elsewhere (D050) — unit `captureChoices.test.ts`, real launch checked on macOS 26 (request held by the system picker, no Velair prompt), commit ab7654c
+- [x] 16.3 Mini window: pointer-driven drag fallback (bar, address pill, hover sidebar), own window controls, green button moves the live page into the main window behind (D051) — unit `windowDrag.test.ts`, `windowUnder.test.ts`, e2e `littleWindow.spec.ts` (3), screenshot 44, commit 0f3d8e0. Full suite 114/114.
+
 ## DoD checklist
 See PLAN.md §DoD mirror below; all boxes must be ticked at the end.
 - [x] e2e suite green 3× in a row — 150/150 (`--repeat-each 3`), 10/10 13:5x

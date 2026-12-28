@@ -54,6 +54,7 @@ mac:
         CFBundleURLSchemes: [http, https]
     NSMicrophoneUsageDescription: Velair needs the microphone for sites that request it.
     NSCameraUsageDescription: Velair needs the camera for sites that request it.
+    NSAudioCaptureUsageDescription: Velair needs system audio for sites that share your screen with sound.
     LSApplicationCategoryType: public.app-category.productivity
 dmg:
   sign: false

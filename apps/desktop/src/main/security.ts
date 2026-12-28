@@ -1,4 +1,14 @@
-import { app, desktopCapturer, shell, systemPreferences, webContents, type Session } from 'electron';
+import {
+  app,
+  desktopCapturer,
+  Menu,
+  screen,
+  shell,
+  systemPreferences,
+  webContents,
+  type Session,
+} from 'electron';
+import { captureChoices, type CaptureChoice } from './captureChoices';
 import type { AppContext } from './context';
 import { errorPageUrl } from './tabs/tabManager';
 
@@ -49,7 +59,65 @@ export function setPermissionDecider(fn: PermissionDecider): void {
   decider = fn;
 }
 
+/**
+ * macOS 15+ has its own picker for screens, windows and apps, and Electron hands getDisplayMedia()
+ * to it. Picking there is the consent, so Velair does not ask a question of its own first.
+ */
+function hasSystemPicker(): boolean {
+  return (
+    process.platform === 'darwin' &&
+    Number(process.getSystemVersion().split('.')[0]) >= 15 &&
+    !process.env.VELAIR_E2E
+  );
+}
+
+let captureLabels = (): { screens: string; windows: string } => ({ screens: 'Screens', windows: 'Windows' });
+
+/** A getter, so the menu follows a language change. */
+export function setCaptureLabels(labels: typeof captureLabels): void {
+  captureLabels = labels;
+}
+
+/** Without a system picker: every screen and window, in a menu under the pointer. */
+async function chooseCapture(): Promise<CaptureChoice | null> {
+  const sources = await desktopCapturer.getSources({
+    types: ['screen', 'window'],
+    thumbnailSize: { width: 0, height: 0 },
+  });
+  const choices = captureChoices(sources, screen.getAllDisplays());
+  const first = choices[0];
+  // A test run has nobody to pick, and a lone screen with nothing else open is no choice.
+  if (!first || choices.length === 1 || process.env.VELAIR_E2E) return first ?? null;
+  return new Promise((resolve) => {
+    let picked: CaptureChoice | null = null;
+    const section = (kind: CaptureChoice['kind'], label: string): Electron.MenuItemConstructorOptions[] => {
+      const items = choices.filter((c) => c.kind === kind);
+      if (items.length === 0) return [];
+      return [
+        { label, enabled: false },
+        ...items.map((c) => ({
+          label: c.label,
+          click: () => {
+            picked = c;
+          },
+        })),
+      ];
+    };
+    const screens = section('screen', captureLabels().screens);
+    const windows = section('window', captureLabels().windows);
+    Menu.buildFromTemplate([
+      ...screens,
+      ...(screens.length > 0 && windows.length > 0 ? [{ type: 'separator' as const }] : []),
+      ...windows,
+    ]).popup({
+      // The item's click lands after the menu has closed.
+      callback: () => setTimeout(() => resolve(picked), 60),
+    });
+  });
+}
+
 export function hardenSession(ses: Session): void {
+  const systemPicker = hasSystemPicker();
   // Without a listener Chromium cancels the sign-in as soon as an authenticator holds an account.
   ses.on('select-webauthn-account', (_event, details, callback) => {
     passkeyChooser(details.relyingPartyId, details.accounts, (credentialId) => callback(credentialId));
@@ -63,6 +131,8 @@ export function hardenSession(ses: Session): void {
     // Up to Electron 44 a screen capture arrives as 'media' with no media type, from 45 as
     // 'display-capture'. Neither is a camera or microphone request.
     if (permission === 'display-capture' || (permission === 'media' && mediaTypes?.length === 0)) {
+      // A site blocked in Settings stays blocked; any other goes straight to the system picker.
+      if (systemPicker) return callback(checkCache.get(`${origin}|display-capture`) !== false);
       void decider(origin, 'display-capture', wc.id).then((d) => {
         if (d === 'allow') captureAllowed.add(`${wc.id}|${origin}`);
         callback(d === 'allow');
@@ -81,23 +151,32 @@ export function hardenSession(ses: Session): void {
     }
     void decider(origin, permission, wc.id).then((d) => callback(d === 'allow'));
   });
-  // getDisplayMedia(): ask once per origin, then share the primary screen.
-  ses.setDisplayMediaRequestHandler((request, callback) => {
-    const origin = safeOrigin(request.frame?.url ?? '');
-    const wcId = request.frame ? webContents.fromFrame(request.frame)?.id : undefined;
-    if (!origin || wcId === undefined) return callback({});
-    const asked: Promise<'allow' | 'deny'> = captureAllowed.delete(`${wcId}|${origin}`)
-      ? Promise.resolve('allow')
-      : decider(origin, 'display-capture', wcId);
-    void asked.then(async (d) => {
-      if (d !== 'allow') return callback({});
-      const sources = await desktopCapturer.getSources({ types: ['screen'] });
-      const primary = sources[0];
-      if (!primary) return callback({});
-      // System audio loopback is only implemented on Windows.
-      callback(process.platform === 'win32' ? { video: primary, audio: 'loopback' } : { video: primary });
-    });
-  });
+  // getDisplayMedia(): the system picker where there is one, else ask once per origin and let the
+  // user pick the screen or window.
+  ses.setDisplayMediaRequestHandler(
+    (request, callback) => {
+      const deny = (): void => callback(null);
+      const origin = safeOrigin(request.frame?.url ?? '');
+      const wcId = request.frame ? webContents.fromFrame(request.frame)?.id : undefined;
+      if (!origin || wcId === undefined) return deny();
+      const asked: Promise<'allow' | 'deny'> = captureAllowed.delete(`${wcId}|${origin}`)
+        ? Promise.resolve('allow')
+        : decider(origin, 'display-capture', wcId);
+      void asked
+        .then(async (d) => {
+          const source = d === 'allow' ? await chooseCapture() : null;
+          if (!source) return deny();
+          // System audio loopback is only implemented on Windows.
+          callback(
+            process.platform === 'win32' && request.audioRequested
+              ? { video: source, audio: 'loopback' }
+              : { video: source },
+          );
+        })
+        .catch(deny);
+    },
+    { useSystemPicker: systemPicker },
+  );
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     if (ALWAYS_ALLOW.has(permission)) return true;
     if (ALWAYS_DENY.has(permission)) return false;
