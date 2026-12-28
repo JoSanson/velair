@@ -6,6 +6,8 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.14] - 2026-12-28
+
 ### Fixed
 
 - Mini window and detached windows can always be moved: the bar, the address pill and the top of the hover sidebar all drag the window, even after a page has loaded.
