@@ -6,6 +6,17 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Mini window and detached windows can always be moved: the bar, the address pill and the top of the hover sidebar all drag the window, even after a page has loaded.
+- Pages that open a blank window and then fill or redirect it (webmail attachments, print views) open as a tab instead of doing nothing.
+- Screen sharing lets you pick any screen, window or app (the macOS picker on macOS 15 and later) instead of always sharing the main screen.
+- YouTube: the player no longer disappears for signed-in users (the Document Picture-in-Picture API, which could not open a window, is hidden).
+
+### Changed
+
+- The mini window's green button moves the page, without reloading it, into the Velair window behind it; with a window per display, the one it is in front of.
+
 ## [0.5.13] - 2026-12-18
 
 ### Security
