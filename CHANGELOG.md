@@ -6,6 +6,8 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.16] - 2026-12-29
+
 ### Fixed
 
 - A tab opened by a page (a call joined from a calendar, a link opened from a mail) no longer dies when the tab that opened it is closed or put to sleep by the memory saver. The window then showed no page at all, whatever the tab, until a restart.
