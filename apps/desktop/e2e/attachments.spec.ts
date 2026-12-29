@@ -59,3 +59,49 @@ test('a blank window sent to a download saves the file and closes itself', async
     })
     .toEqual({ tabs: 1, active: mail });
 });
+
+const liveUrl = (velair: Parameters<typeof evalMain>[0], id: string): Promise<string | null> =>
+  evalMain(velair, `return __velair.ctx.tabs.webContents(${JSON.stringify(id)})?.getURL() ?? null`);
+
+test('a tab a page opened outlives the tab that opened it', async ({ velair, fixtures }) => {
+  const opener = await velair.openTab(`${fixtures}/page/Opener`);
+  const page = await velair.tabPage('/page/Opener');
+  await page.click('#blank');
+  const child = await velair.tabPage('/page/Opener-popup');
+  const st = await velair.state();
+  const childId = st.spaces[st.activeSpaceId]?.activeTabId ?? '';
+  expect(childId).not.toBe(opener);
+  await Promise.all([
+    page.waitForEvent('close'),
+    evalMain(
+      velair,
+      `__velair.ctx.store.dispatch({ type: 'tab/close', id: ${JSON.stringify(opener)}, now: Date.now() })`,
+    ),
+  ]);
+  expect(await child.evaluate(() => document.title)).toBe('Opener-popup');
+  expect(await liveUrl(velair, childId)).toContain('/page/Opener-popup');
+  // Other tabs still open and show: nothing is left behind that breaks the next reconcile.
+  const next = await velair.openTab(`${fixtures}/page/After`);
+  expect(await liveUrl(velair, next)).toContain('/page/After');
+});
+
+test('a tab that closes itself goes away and leaves the others working', async ({ velair, fixtures }) => {
+  const opener = await velair.openTab(`${fixtures}/page/Opener`);
+  const page = await velair.tabPage('/page/Opener');
+  await page.click('#blank');
+  const child = await velair.tabPage('/page/Opener-popup');
+  await Promise.all([
+    child.waitForEvent('close'),
+    // The evaluation can lose its page before it answers.
+    child.evaluate(() => window.close()).catch(() => undefined),
+  ]);
+  await expect
+    .poll(async () => {
+      const s = await velair.state();
+      return { tabs: Object.keys(s.tabs).length, active: s.spaces[s.activeSpaceId]?.activeTabId };
+    })
+    .toEqual({ tabs: 1, active: opener });
+  expect(await liveUrl(velair, opener)).toContain('/page/Opener');
+  const next = await velair.openTab(`${fixtures}/page/After`);
+  expect(await liveUrl(velair, next)).toContain('/page/After');
+});
