@@ -184,6 +184,12 @@ export class HistoryRepo {
          ON CONFLICT(space_id, input, url) DO UPDATE SET use_count = use_count + 1, last_used = excluded.last_used`,
       )
       .run(input.slice(0, 200), url, spaceId, now);
+    // Picking another page for the same words is a correction: what was learned before fades fast.
+    this.db
+      .prepare(
+        'UPDATE input_history SET use_count = use_count / 2 WHERE space_id = ? AND input = ? AND url <> ?',
+      )
+      .run(spaceId, input.slice(0, 200), url);
     this.db.prepare('DELETE FROM input_history WHERE last_used < ?').run(now - 365 * 86_400_000);
   }
 

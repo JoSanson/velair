@@ -12,6 +12,10 @@ All notable changes to Velair are documented here. The format follows
 
 ### Fixed
 
+- Command bar: typing a site's name finds the site. "google meet" opens Google Meet instead of a Google Sheet whose title starts with "Meet": whole words and words in the typed order now outrank scattered beginnings of words, and a page named exactly by what was typed can be what Enter opens.
+- Command bar: titles written with a no-break space ("Google Meet") match what is typed with an ordinary one.
+- Command bar: a document visited under several query strings (one per sheet of a spreadsheet) is listed once.
+- Command bar: picking another page for the same words halves what was learned before, and picks the old default had made by mistake are forgotten.
 - YouTube: the player loads again with the content blocker on. The blocker's page scripts ran in one shared scope and broke `Function.prototype.toString` for the whole page.
 - macOS: with the sidebar hidden, the window can be moved by its top edge (a strip above the page stays as a handle).
 

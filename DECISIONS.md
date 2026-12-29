@@ -533,3 +533,17 @@ was left to move the window by, short of opening the hover sidebar. The 8 px str
 the page with the sidebar docked now stays when it is hidden (not in full screen), in the colour of
 the edge rail. The page keeps its top edge through the sidebar slide. Other platforms have the top
 bar and still go edge to edge below it.
+
+## D053 — The command bar ranks what the words name above what merely contains them
+"google meet" opened a Google Sheet called "Meetwashing": "meet" matched the start of its title as
+well as a whole word would, "google" was found in its address or at the end of its title, an open tab
+with such a match was what Enter opened, and the pick was then learned and served first for good.
+Now: every kind of space is a space and only letters and digits make words (Google writes
+"Google\u00a0Meet"); words found out of the typed order, or split between title and address, score
+lower (below what an open tab needs to be the default); a query that is a page's whole title or the
+name of its site (`meet.google.com` for "google meet") gets a bonus and may be the default after a
+single recent visit; other whole-word title matches get a smaller one. Rows that differ only by
+their query string and share a title are one result (open tabs stay apart). Learning: a different
+pick for the same input halves the others, and migration 7 drops learned picks of two words or more
+that the new matcher does not consider a strong match, since the old default made them (one-word
+inputs match as before and are kept).

@@ -8,6 +8,7 @@ import {
   prepareText,
   SCORE,
   tokenize,
+  wordsOf,
 } from './text';
 
 describe('normalizeText / tokenize', () => {
@@ -91,14 +92,31 @@ describe('matchField', () => {
   });
 });
 
+describe('titles as sites write them', () => {
+  it('matches across a no-break space, and does not take punctuation for words', () => {
+    const meet = prepareText('Google\u00a0Meet');
+    expect(matchField(['google', 'meet'], meet)?.score).toBe(1);
+    expect(wordsOf(meet)).toEqual(['google', 'meet']);
+    expect(wordsOf(prepareText('Meet – ◉ Été x Novaprod'))).toEqual(['meet', 'ete', 'x', 'novaprod']);
+  });
+});
+
 describe('matchFields', () => {
   it('splits tokens across fields when no single field has them all', () => {
     const title = prepareText('Pull requests');
     const url = prepareText('github.com/velairbrowser/velair/pulls');
     const m = matchFields(['requests', 'velairbrowser'], [title, url, null]);
-    expect(m?.score).toBeCloseTo(0.9 * 0.95);
+    expect(m?.score).toBeCloseTo(0.9 * 0.85);
     expect(m?.perField[0]).toEqual([[5, 13]]);
     expect(m?.perField[1]).toEqual([[11, 24]]);
+  });
+
+  it('scores words found in the typed order above the same words in another order', () => {
+    const f = prepareText('Meetwashing - NL liste - Google Sheets');
+    const reversed = matchFields(['google', 'meet'], [f])?.score ?? 0;
+    const ordered = matchFields(['meet', 'google'], [f])?.score ?? 0;
+    expect(ordered).toBeCloseTo(0.95);
+    expect(reversed).toBeLessThan(0.9);
   });
 
   it('returns null when a token matches nowhere', () => {

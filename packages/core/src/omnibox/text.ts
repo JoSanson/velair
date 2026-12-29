@@ -29,10 +29,15 @@ export function normalizeText(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
+const LETTER_RE = /[\p{L}\p{N}]/u;
+const SPACE_RE = /\s/;
+
+/** Beyond ASCII, letters and digits only: a dash, a bullet or a no-break space is not a word. */
 function isWordChar(code: number): boolean {
-  return (
-    (code >= 48 && code <= 57) || (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || code > 127
-  );
+  if (code < 128)
+    return (code >= 48 && code <= 57) || (code >= 97 && code <= 122) || (code >= 65 && code <= 90);
+  // Half of a surrogate pair: the pair is a letter or an emoji, either way not a separator.
+  return (code >= 0xd800 && code <= 0xdfff) || LETTER_RE.test(String.fromCharCode(code));
 }
 
 export function prepareText(raw: string): PreparedText {
@@ -43,7 +48,8 @@ export function prepareText(raw: string): PreparedText {
     const n = ch.normalize('NFD').toLowerCase();
     for (const c of n) {
       if (MARK_RE.test(c)) continue;
-      norm += c;
+      // Google writes "Google\u00a0Meet": every kind of space is the space the user types.
+      norm += SPACE_RE.test(c) ? ' ' : c;
       map.push(...Array.from({ length: c.length }, () => i));
     }
     i += ch.length;
@@ -109,6 +115,9 @@ const rows: [Int32Array, Int32Array, Int32Array] = [
   new Int32Array(64),
 ];
 
+const SPLIT_FIELDS = 0.85;
+const OUT_OF_ORDER = 0.92;
+
 export const SCORE = {
   fieldPrefix: 1,
   wordPrefix: 0.9,
@@ -144,6 +153,23 @@ function matchToken(token: string, f: PreparedText): { score: number; start: num
     }
   }
   return null;
+}
+
+const wordCache = new WeakMap<PreparedText, string[]>();
+
+/** The field's words, normalized. */
+export function wordsOf(f: PreparedText): string[] {
+  let out = wordCache.get(f);
+  if (!out) {
+    out = [];
+    for (const s of f.words) {
+      let e = s;
+      while (e < f.norm.length && isWordChar(f.norm.charCodeAt(e))) e++;
+      out.push(f.norm.slice(s, e));
+    }
+    wordCache.set(f, out);
+  }
+  return out;
 }
 
 /** Initials: "gd" → "Google Docs", "yt" → "YouTube" is not (single word), "hn" → "Hacker News". */
@@ -182,8 +208,8 @@ function toRawRanges(f: PreparedText, ranges: Range[]): Range[] {
 }
 
 /**
- * Every token must match somewhere in the field (any order). Score = mean token score, with the
- * whole query matched contiguously scoring as a single token.
+ * Every token must match somewhere in the field (any order, a little less out of order). Score =
+ * mean token score, with the whole query matched contiguously scoring as a single token.
  */
 export function matchField(tokens: readonly string[], f: PreparedText): FieldMatch | null {
   if (tokens.length === 0) return null;
@@ -208,7 +234,12 @@ export function matchField(tokens: readonly string[], f: PreparedText): FieldMat
     total += SCORE.acronym;
     ranges.push(...acro);
   }
-  return { score: total / tokens.length, ranges: toRawRanges(f, ranges) };
+  // Words typed in one order and found in another are a weaker hit than the same words in order.
+  const inOrder = ranges.every((r, i) => i === 0 || tokens.length === 1 || r[0] > (ranges[i - 1]?.[0] ?? 0));
+  return {
+    score: (total / tokens.length) * (inOrder ? 1 : OUT_OF_ORDER),
+    ranges: toRawRanges(f, ranges),
+  };
 }
 
 /**
@@ -247,6 +278,7 @@ export function matchFields(
     total += tokenBest.score;
     perField[tokenBest.field] = mergeRanges([...(perField[tokenBest.field] ?? []), ...tokenBest.ranges]);
   }
-  // Split across fields is a little weaker than all tokens in one field.
-  return { score: (total / tokens.length) * 0.95, perField };
+  // Split across fields is weaker than all tokens in one field: a word of the address and the
+  // start of an unrelated title ("google meet" on a Google Sheet named "Meetwashing") is no hit.
+  return { score: (total / tokens.length) * SPLIT_FIELDS, perField };
 }

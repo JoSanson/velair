@@ -39,6 +39,37 @@ describe.skipIf(!sqliteAvailable)('history saved before the rename', () => {
   });
 });
 
+describe.skipIf(!sqliteAvailable)('picks learned from the old default', () => {
+  it('are dropped when the words do not point at the page, and kept otherwise', () => {
+    const db = openDatabase(':memory:').db;
+    try {
+      migrate(db);
+      const page = db.prepare(
+        'INSERT INTO history (url, title, last_visit, visit_count) VALUES (?, ?, ?, 1)',
+      );
+      page.run('https://docs.example/sheet', 'Meetwashing - NL liste - Google Sheets', NOW);
+      page.run('https://meet.google.com/home', 'Google\u00a0Meet', NOW);
+      page.run('https://github.com/', 'GitHub', NOW);
+      const pick = db.prepare(
+        'INSERT INTO input_history (input, url, space_id, use_count, last_used) VALUES (?, ?, ?, 2, ?)',
+      );
+      pick.run('google meet', 'https://docs.example/sheet', 's1', NOW);
+      pick.run('google meet', 'https://meet.google.com/home', 's1', NOW);
+      pick.run('gh', 'https://github.com/', 's1', NOW);
+      pick.run('dl', 'cmd:downloads', 's1', NOW);
+      db.pragma('user_version = 6');
+      migrate(db);
+      expect(db.prepare('SELECT input, url FROM input_history ORDER BY input, url').all()).toEqual([
+        { input: 'dl', url: 'cmd:downloads' },
+        { input: 'gh', url: 'https://github.com/' },
+        { input: 'google meet', url: 'https://meet.google.com/home' },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
 describe.skipIf(!sqliteAvailable)('HistoryRepo command bar', () => {
   let db: Db;
   let repo: HistoryRepo;
@@ -93,6 +124,21 @@ describe.skipIf(!sqliteAvailable)('HistoryRepo command bar', () => {
     ]);
     expect(repo.inputs('gm', 's1')).toEqual([]);
     expect(repo.inputs('', 's1')).toEqual([]);
+  });
+
+  it('halves what was learned for the same words when another page is picked', () => {
+    repo.learnInput('google meet', 'https://docs.example/sheet', 's1', NOW);
+    repo.learnInput('google meet', 'https://docs.example/sheet', 's1', NOW);
+    repo.learnInput('google meeting', 'https://docs.example/sheet', 's1', NOW);
+    repo.learnInput('google meet', 'https://meet.google.com/', 's1', NOW);
+    const uses = Object.fromEntries(
+      repo.inputs('google meet', 's1').map((i) => [`${i.input}|${i.url}`, i.uses]),
+    );
+    expect(uses).toEqual({
+      'google meet|https://docs.example/sheet': 1,
+      'google meet|https://meet.google.com/': 1,
+      'google meeting|https://docs.example/sheet': 1,
+    });
   });
 
   it('forgets learned picks with the history they came from', () => {

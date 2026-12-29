@@ -1,5 +1,5 @@
 import { instantAnswer, type Answer } from './answers';
-import { matchFields, prepareText, tokenize, type PreparedText, type Range } from './text';
+import { matchFields, prepareText, tokenize, wordsOf, type PreparedText, type Range } from './text';
 
 /**
  * The command bar's brain. Every source (tabs, history, archive, commands, Spaces) becomes an
@@ -79,6 +79,10 @@ export interface OmniResult {
 const DAY = 86_400_000;
 /** About three recent visits, or an open tab: one click on a link is not enough to guess a site. */
 const INLINE_MIN = 0.35;
+/** One visit in the last few days, or a few older ones. */
+const NAMED_MIN = 0.2;
+/** From here a match is good enough to be what Enter does on an open tab. */
+const STRONG_MATCH = 0.9;
 
 /** Scheme-less, `www.`-less, hash-less, trailing-slash-less, lowercased: one key per page. */
 export function urlKey(url: string): string {
@@ -133,6 +137,19 @@ interface Prepared {
   title: PreparedText;
   url: PreparedText | null;
   keywords: PreparedText | null;
+  /** What names the site in its host: `meet.google.com` → meet, google. */
+  site: string[];
+}
+
+const SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'gov', 'ac', 'edu']);
+
+function siteWords(url: string | undefined): string[] {
+  if (!url || !/^https?:\/\//i.test(url)) return [];
+  const labels = lastPathSegmentless(urlKey(url)).split(':')[0]?.split('.') ?? [];
+  const tld = labels.pop();
+  if (tld?.length === 2 && labels.length > 1 && SECOND_LEVEL.has(labels[labels.length - 1] ?? ''))
+    labels.pop();
+  return labels;
 }
 
 const prepCache = new WeakMap<OmniCandidate, Prepared>();
@@ -144,6 +161,7 @@ function prepared(c: OmniCandidate): Prepared {
       title: prepareText(c.title),
       url: c.url ? prepareText(displayUrl(c.url)) : null,
       keywords: c.keywords ? prepareText(c.keywords) : null,
+      site: siteWords(c.url),
     };
     prepCache.set(c, p);
   }
@@ -182,15 +200,37 @@ interface Scored {
   f: number;
   a: number;
   hostPrefix: boolean;
+  /** How exactly the query names this page, as a score bonus (`exactness`). */
+  x: number;
+  /** The query is the page's whole title or its site's name: what Enter may open. */
+  named: boolean;
   titleRanges: Range[];
   urlRanges: Range[];
   score: number;
 }
 
+const EXACT = { named: 0.15, site: 0.1, words: 0.06 } as const;
+
+/**
+ * Whole words count for more than the first letters of a longer one: "meet" is Google Meet before
+ * it is a sheet called "Meetwashing". Named = the words are the title, or the site's host.
+ */
+function exactness(tokens: readonly string[], p: Prepared): { x: number; named: boolean } {
+  if (tokens.length === 0) return { x: 0, named: false };
+  const title = wordsOf(p.title);
+  const inTitle = tokens.every((t) => title.includes(t));
+  const isTitle = inTitle && title.length === tokens.length;
+  const isSite = p.site.length === tokens.length && tokens.every((t) => p.site.includes(t));
+  return {
+    x: (isTitle ? EXACT.named : inTitle ? EXACT.words : 0) + (isSite ? EXACT.site : 0),
+    named: isTitle || isSite,
+  };
+}
+
 function scoreOf(s: Omit<Scored, 'score'>): number {
   const k = s.c.kind;
   const prior = k === 'command' || k === 'space' ? (s.m >= 0.9 ? KIND_PRIOR[k] : -0.1) : KIND_PRIOR[k];
-  return 0.55 * s.m + 0.25 * s.f + s.a + prior + (s.hostPrefix ? 0.08 : 0) - (s.c.current ? 0.2 : 0);
+  return 0.55 * s.m + 0.25 * s.f + s.a + s.x + prior + (s.hostPrefix ? 0.08 : 0) - (s.c.current ? 0.2 : 0);
 }
 
 /** Can this match be what Enter does, ahead of "search for what I typed"? */
@@ -201,15 +241,34 @@ function eligibleDefault(s: Scored, query: string): boolean {
     case 'tab':
     case 'pinned':
     case 'favorite':
-      return s.m >= 0.9;
+      return s.m >= STRONG_MATCH;
     case 'command':
       return s.m >= 1 && query.trim().length >= 3;
     case 'space':
       // "work" is more often a search than a wish to change Space, unless it is the Space's name.
       return tokenize(query).join(' ') === tokenize(s.c.title).join(' ');
     default:
-      return s.hostPrefix && s.f >= INLINE_MIN;
+      // The page's own name typed in full needs less history than a guess from its first letters.
+      return (s.hostPrefix && s.f >= INLINE_MIN) || (s.named && s.f >= NAMED_MIN);
   }
+}
+
+/**
+ * Was this pick the bar's old mistake rather than the user's choice? Enter used to open an open tab
+ * whose title and address merely held the typed words in any order, and the pick was then learned.
+ * One word is never such a case: its matching has not changed.
+ */
+export function learnedByMistake(input: string, title: string, url: string): boolean {
+  const tokens = tokenize(input);
+  if (tokens.length < 2) return false;
+  const p: Prepared = {
+    title: prepareText(title),
+    url: prepareText(displayUrl(url)),
+    keywords: null,
+    site: siteWords(url),
+  };
+  const m = matchFields(tokens, [p.title, p.url]);
+  return (m?.score ?? 0) < STRONG_MATCH && !exactness(tokens, p).named;
 }
 
 function lastPathSegmentless(key: string): string {
@@ -303,6 +362,7 @@ function scoreAll(
           : 0,
       a,
       hostPrefix,
+      ...exactness(tokens, p),
       titleRanges: match?.perField[0] ?? [],
       urlRanges: match?.perField[1] ?? [],
     };
@@ -329,6 +389,8 @@ function mergeByKey(scored: Scored[]): Scored[] {
       f: Math.max(keep.f, other.f),
       a: Math.max(keep.a, other.a),
       hostPrefix: keep.hostPrefix || other.hostPrefix,
+      x: Math.max(keep.x, other.x),
+      named: keep.named || other.named,
       titleRanges:
         keep.titleRanges.length || keep.c.title !== other.c.title ? keep.titleRanges : other.titleRanges,
       urlRanges: keep.urlRanges.length ? keep.urlRanges : other.urlRanges,
@@ -386,7 +448,19 @@ export function rankOmnibox(input: OmniInput): OmniResult {
       for (const c of pool)
         rows.push(
           toRow(
-            { c, key: c.id, m: 0, f: 0, a: 0, hostPrefix: false, titleRanges: [], urlRanges: [], score: 0 },
+            {
+              c,
+              key: c.id,
+              m: 0,
+              f: 0,
+              a: 0,
+              hostPrefix: false,
+              x: 0,
+              named: false,
+              titleRanges: [],
+              urlRanges: [],
+              score: 0,
+            },
             'nav',
           ),
         );
@@ -455,10 +529,18 @@ export function rankOmnibox(input: OmniInput): OmniResult {
   if (!top && scope === 'all') top = searchRow(query, 'top');
   if (top) rows.push(top);
 
+  // A document visited under several query strings (a sheet per `?gid=`) is one result.
+  const shown = new Set<string>();
+  if (top?.url) shown.add(documentKey(top.url, top.title));
   let nav = 0;
   for (const s of scored) {
     if (nav >= maxNav) break;
     if (top && (s.c.id === top.id || (s.c.url && top.url && urlKey(s.c.url) === urlKey(top.url)))) continue;
+    if (s.c.url) {
+      const doc = documentKey(s.c.url, s.c.title);
+      if (shown.has(doc) && !isOpen(s.c.kind)) continue;
+      shown.add(doc);
+    }
     rows.push(toRow(s, 'nav'));
     nav++;
   }
@@ -470,6 +552,13 @@ export function rankOmnibox(input: OmniInput): OmniResult {
     }
   }
   return { rows, completion, scope };
+}
+
+/** Same path and same title: the same document to the user, whatever the query string says. */
+function documentKey(url: string, title: string): string {
+  const key = urlKey(url);
+  const q = key.indexOf('?');
+  return `${q === -1 ? key : key.slice(0, q).replace(/\/$/, '')}\n${tokenize(title).join(' ')}`;
 }
 
 function searchRow(query: string, group: RowGroup): OmniRow {
@@ -526,6 +615,8 @@ export function rankHome(
         f: 0,
         a: 0,
         hostPrefix: false,
+        x: 0,
+        named: false,
         titleRanges: [],
         urlRanges: [],
         score,
