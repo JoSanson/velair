@@ -207,6 +207,28 @@ test.describe('little window', () => {
 });
 
 test.describe('windows', () => {
+  test('⌘W with no tab open closes the window, and leaves the other window its tab', async ({
+    velair,
+    fixtures,
+  }) => {
+    const kept = await velair.openTab(`${fixtures}/page/Kept`);
+    await velair.command('newWindow');
+    const count = (): Promise<number> => evalMain<number>(velair, 'return __velair.ctx.windows.all().length');
+    await expect.poll(count, { timeout: 15_000 }).toBe(2);
+    // The new window is in front, on a Space of its own with nothing open.
+    await expect
+      .poll(() =>
+        evalMain<boolean>(
+          velair,
+          'const s = __velair.ctx.store.state; return s.spaces[s.activeSpaceId]?.activeTabId == null',
+        ),
+      )
+      .toBe(true);
+    await velair.command('closeTab');
+    await expect.poll(count).toBe(1);
+    expect((await velair.state()).tabs[kept]).toBeDefined();
+  });
+
   test('⌘N opens a second window on the same Space with a Today of its own', async ({ velair, fixtures }) => {
     const first = await velair.openTab(`${fixtures}/page/One`);
     await velair.command('newWindow');

@@ -36,7 +36,9 @@ export function runCommand(ctx: AppContext, id: string, payload?: unknown): void
       return;
     case 'closeTab':
       if (overlay.visible) overlay.hide();
-      else tabs.closeActive();
+      else if (activeId) tabs.closeActive();
+      // Nothing left to close in the window: the shortcut closes the window itself.
+      else windows.main?.win.close();
       return;
     case 'reopenTab':
       tabs.reopenClosed();
