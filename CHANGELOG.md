@@ -9,6 +9,7 @@ All notable changes to Velair are documented here. The format follows
 ### Fixed
 
 - YouTube: the player loads again with the content blocker on. The blocker's page scripts ran in one shared scope and broke `Function.prototype.toString` for the whole page.
+- macOS: with the sidebar hidden, the window can be moved by its top edge (a strip above the page stays as a handle).
 
 ## [0.5.14] - 2026-12-28
 

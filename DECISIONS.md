@@ -526,3 +526,10 @@ Where a `.drag` area's press reaches the page, the renderer asks main to move th
 window and feed back. The mini window draws its own controls like the main window. Its green button
 is not full screen: it moves the live page (no reload) into the main window it covers most, else the
 most recent one on its display. Torn-off windows are ordinary main windows and keep full screen.
+
+## D052 — macOS keeps a strip above the page when the sidebar is hidden
+With the sidebar hidden the page reached the top of the window, and macOS has no top bar: nothing
+was left to move the window by, short of opening the hover sidebar. The 8 px strip that sits above
+the page with the sidebar docked now stays when it is hidden (not in full screen), in the colour of
+the edge rail. The page keeps its top edge through the sidebar slide. Other platforms have the top
+bar and still go edge to edge below it.

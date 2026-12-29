@@ -20,9 +20,15 @@ describe('contentBounds', () => {
     });
     expect(contentBounds({ ...base, sidebarVisible: false })).toEqual({
       x: HOVER_EDGE,
-      y: 0,
+      y: CONTENT_INSET,
       width: 1200 - HOVER_EDGE,
-      height: 800,
+      height: 800 - CONTENT_INSET,
+    });
+    expect(contentBounds({ ...base, platform: 'win32', sidebarVisible: false })).toEqual({
+      x: HOVER_EDGE,
+      y: 36,
+      width: 1200 - HOVER_EDGE,
+      height: 800 - 36,
     });
     expect(contentRadius({ sidebarVisible: true, fullscreen: false })).toBe(CONTENT_RADIUS);
     expect(contentRadius({ sidebarVisible: false, fullscreen: false })).toBe(0);
