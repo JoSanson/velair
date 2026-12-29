@@ -556,3 +556,12 @@ know is left out. History from browsers without Spaces (Chrome, Brave, Edge, Saf
 Space at all and never showed in the command bar: it files under the Space the import runs in, as
 its bookmarks do. Rows imported before D030 keep no Space; importing the Arc history again gives
 them the Spaces of their profile (the upsert adds the presence, counts are not doubled).
+
+## D055 — Showing a tab that is not in the split ends the split
+A Space's split decides what is on screen, and activating a tab outside it only changed the active
+tab: with a split open, clicking another tab, ⌘T or a link opened elsewhere showed nothing, and the
+window looked frozen. Arc keeps a split as a sidebar item of its own that can be returned to;
+Velair has one split per Space and no such item, so a parked split would have nowhere to live.
+Showing a tab that is not one of the panes therefore ends the split (its tabs stay open, side by
+side again with ⌃⇧+). Activating a pane keeps it.
+

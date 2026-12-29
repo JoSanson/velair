@@ -267,10 +267,11 @@ export function installPageContextMenu(ctx: AppContext): void {
               const id = ctx.tabs.openUrl({
                 input: params.linkURL,
                 from: 'page',
-                activate: true,
+                activate: false,
                 noAtc: true,
               });
               ctx.store.dispatch({ type: 'split/add', spaceId: ctx.store.state.activeSpaceId, tabId: id });
+              ctx.store.dispatch({ type: 'tab/activate', id, now: Date.now() });
             },
           },
           {

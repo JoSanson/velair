@@ -6,6 +6,11 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Split view: clicking another tab, opening a new one or following a link to a new tab shows it again. With two pages side by side the window kept showing the split and nothing else could be reached; showing a tab outside the split now ends the split.
+- "Open link in split view" from a page's context menu opens the split.
+
 ## [0.5.16] - 2026-12-29
 
 ### Fixed
