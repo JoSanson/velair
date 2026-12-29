@@ -6,6 +6,8 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.15] - 2026-12-29
+
 ### Changed
 
 - ⌘W with no tab open closes the window.
