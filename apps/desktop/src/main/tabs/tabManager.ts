@@ -19,7 +19,7 @@ import {
 } from '@velair/core';
 import { PendingBypass } from '../bypass';
 import { paneRects, type OpenUrlRequest } from '@velair/shared';
-import { WebContentsView, type Rectangle, type WebContents } from 'electron';
+import { app, WebContentsView, type Rectangle, type WebContents } from 'electron';
 import { preloadPath } from '../context';
 import { emit, trustPage } from '../ipc/typed';
 import type { HistoryRepo } from '../db/historyRepo';
@@ -41,6 +41,12 @@ export interface TabManagerDeps {
 
 export type ViewHook = (tabId: Id, wc: WebContents) => void;
 
+/** Whatever its type says, `view.webContents` is undefined once the WebContents is destroyed. */
+function liveContents(view: WebContentsView | undefined): WebContents | undefined {
+  const wc: WebContents | undefined = view?.webContents;
+  return wc && !wc.isDestroyed() ? wc : undefined;
+}
+
 export class TabManager {
   private views = new Map<Id, WebContentsView>();
   /** tab id → id of the window holding its view. */
@@ -51,6 +57,8 @@ export class TabManager {
   private visibilityHooks: ((tabId: Id, visible: boolean) => void)[] = [];
   private lastLayoutKey = '';
   private detachedCounter = 0;
+  /** Every WebContents ends at quit: that must not read as pages closing their own tabs. */
+  private quitting = false;
   /** Optional favicon resolver (set by FaviconCache); returns an internal URL or null. */
   faviconResolver:
     ((ses: Electron.Session, pageUrl: string, iconUrl: string) => Promise<string | null>) | null = null;
@@ -59,6 +67,9 @@ export class TabManager {
   constructor(private readonly deps: TabManagerDeps) {
     deps.store.subscribe((next, prev) => this.reconcile(next, prev));
     deps.windows.setLayoutListener((mw) => this.layout(mw));
+    app.once('before-quit', () => {
+      this.quitting = true;
+    });
   }
 
   /** Called for every freshly created tab WebContents (security, blocker, boosts…). */
@@ -84,8 +95,7 @@ export class TabManager {
   }
 
   webContents(id: Id): WebContents | undefined {
-    const v = this.views.get(id);
-    return v && !v.webContents.isDestroyed() ? v.webContents : undefined;
+    return liveContents(this.views.get(id));
   }
 
   tabIdOf(wc: WebContents): Id | undefined {
@@ -318,7 +328,8 @@ export class TabManager {
 
   private ensureView(tab: Tab): WebContentsView {
     const existing = this.views.get(tab.id);
-    if (existing && !existing.webContents.isDestroyed()) return existing;
+    if (existing && liveContents(existing)) return existing;
+    if (existing) this.forgetView(tab.id);
     const view = new WebContentsView({ webPreferences: this.webPreferencesFor(this.profileOf(tab)) });
     view.setBackgroundColor('#ffffff');
     this.views.set(tab.id, view);
@@ -342,19 +353,31 @@ export class TabManager {
   }
 
   private destroyView(id: Id): void {
-    const view = this.views.get(id);
-    if (!view) return;
+    const wc = liveContents(this.views.get(id));
+    this.forgetView(id);
+    wc?.close();
+  }
+
+  private forgetView(id: Id): void {
     this.detach(id);
     this.views.delete(id);
     this.previews.delete(id);
     this.previewAt.delete(id);
-    if (!view.webContents.isDestroyed()) {
-      this.committed.delete(view.webContents.id);
-      this.authPending.delete(view.webContents.id);
-      this.lastRecorded.delete(view.webContents.id);
-      view.webContents.close();
-    }
     if (this.htmlFullscreenTab === id) this.htmlFullscreenTab = null;
+  }
+
+  /**
+   * A WebContents that ended on its own: the page called window.close() in a tab it was opened
+   * into. Its tab closes with it; a pinned tab or a favorite stays and loads again when shown.
+   */
+  private contentsGone(id: Id): void {
+    const view = this.views.get(id);
+    if (!view || liveContents(view) || this.quitting) return;
+    this.forgetView(id);
+    const tab = this.state.tabs[id];
+    if (!tab) return;
+    if (tab.kind === 'today') this.deps.store.dispatch({ type: 'tab/close', id, now: Date.now() });
+    else this.patch(id, { loaded: false, loading: false, audible: false });
   }
 
   private attach(id: Id, mw: MainWindow): void {
@@ -459,6 +482,13 @@ export class TabManager {
 
   private wire(id: Id, wc: WebContents): void {
     trustPage(wc);
+    const wcId = wc.id;
+    wc.once('destroyed', () => {
+      this.committed.delete(wcId);
+      this.authPending.delete(wcId);
+      this.lastRecorded.delete(wcId);
+      this.contentsGone(id);
+    });
     const nav = (): TabPatch => ({
       canGoBack: wc.navigationHistory.canGoBack(),
       canGoForward: wc.navigationHistory.canGoForward(),
@@ -623,6 +653,9 @@ export class TabManager {
       const spaceId = tab?.spaceId ?? this.state.activeSpaceId;
       return {
         action: 'allow',
+        // Electron destroys a child with its opener by default: a call opened from a calendar would
+        // end the moment the calendar tab is closed or put to sleep.
+        outlivesOpener: true,
         createWindow: (options) => {
           const view = new WebContentsView(options);
           this.openWithView(
