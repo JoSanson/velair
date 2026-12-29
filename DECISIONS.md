@@ -547,3 +547,12 @@ their query string and share a title are one result (open tabs stay apart). Lear
 pick for the same input halves the others, and migration 7 drops learned picks of two words or more
 that the new matcher does not consider a strong match, since the old default made them (one-word
 inputs match as before and are kept).
+
+## D054 — Imported history is sealed like the rest (completes D030)
+The owner confirmed that Spaces stay sealed, imports included. Two leaks are closed. An Arc history
+import without the sidebar in the same run had no profile mapping and poured every Arc profile into
+the Spaces that use no profile: the profile is now found by its name, and a profile Velair does not
+know is left out. History from browsers without Spaces (Chrome, Brave, Edge, Safari, Firefox) had no
+Space at all and never showed in the command bar: it files under the Space the import runs in, as
+its bookmarks do. Rows imported before D030 keep no Space; importing the Arc history again gives
+them the Spaces of their profile (the upsert adds the presence, counts are not doubled).
