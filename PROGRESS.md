@@ -138,6 +138,14 @@ A box is checked only with: test green + app launched & screenshot inspected + c
 - [x] 16.2 Screen sharing: system picker on macOS 15+, screen/window menu elsewhere (D050) — unit `captureChoices.test.ts`, real launch checked on macOS 26 (request held by the system picker, no Velair prompt), commit ab7654c
 - [x] 16.3 Mini window: pointer-driven drag fallback (bar, address pill, hover sidebar), own window controls, green button moves the live page into the main window behind (D051) — unit `windowDrag.test.ts`, `windowUnder.test.ts`, e2e `littleWindow.spec.ts` (3), screenshot 44, commit 0f3d8e0. Full suite 114/114.
 
+## 17 Owner hands-on feedback (2026-12-29)
+Verified by unit tests, typecheck, lint and CI (e2e on macOS and Windows); no local e2e or launch, at the owner's request.
+- [x] 17.1 Blocker scriptlets each in a scope of their own: YouTube's player starts (unit `scriptletScope.test.ts`, hidden Electron 45.8.2 probe on youtube.com) — 6d7e548
+- [x] 17.2 macOS: a strip above the page stays when the sidebar is hidden, so the window can be moved (D052, unit `layout.test.ts`) — eb7f23e
+- [x] 17.3 ⌘W with no tab open closes the window (e2e `navigation.spec.ts`) — 3640ae4
+- [x] 17.4 Command bar: names outrank look-alikes, no-break spaces, one row per document, corrections, migration 7 (D053, unit `rank.test.ts`, `text.test.ts`, `historyRepo.test.ts`, checked against the owner's history) — a2c69a9
+- [x] 17.5 Imported history sealed per Space (D054, unit `importers/history.test.ts`) — 51b87a4
+
 ## DoD checklist
 See PLAN.md §DoD mirror below; all boxes must be ticked at the end.
 - [x] e2e suite green 3× in a row — 150/150 (`--repeat-each 3`), 10/10 13:5x
