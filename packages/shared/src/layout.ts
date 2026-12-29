@@ -47,12 +47,15 @@ export function contentBounds(i: ContentLayoutInput): Rect {
   const shown = Math.round(i.sidebarWidth * reveal);
   const sidebar = i.fullscreen ? shown : Math.max(HOVER_EDGE, shown);
   const inset = i.fullscreen ? 0 : Math.round(CONTENT_INSET * reveal);
-  const top = topBarHeight(i.platform) + i.topStrip;
+  // macOS has no top bar: with the sidebar hidden, the strip above the page is all there is to
+  // grab the window by, so it stays.
+  const grip = !i.fullscreen && i.platform === 'darwin' ? CONTENT_INSET : inset;
+  const top = topBarHeight(i.platform) + i.topStrip + grip;
   return {
     x: sidebar,
-    y: top + inset,
+    y: top,
     width: Math.max(0, i.width - sidebar - inset),
-    height: Math.max(0, i.height - top - inset * 2),
+    height: Math.max(0, i.height - top - inset),
   };
 }
 

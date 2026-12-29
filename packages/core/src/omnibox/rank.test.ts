@@ -4,6 +4,7 @@ import {
   displayUrl,
   frecency,
   inlineCompletion,
+  learnedByMistake,
   rankHome,
   rankOmnibox,
   urlKey,
@@ -341,5 +342,92 @@ describe('rankHome', () => {
       'frequent:history:https://news.com/',
       'closed:closed:1',
     ]);
+  });
+});
+
+describe('a product name against look-alike documents', () => {
+  const sheet = (gid: string, visits: number): OmniCandidate =>
+    hist(
+      `https://docs.google.com/spreadsheets/d/1V2P7Gx/edit?gid=${gid}#gid=${gid}`,
+      'Meetwashing x Hacquisition | Listes Brume et Soleil - Google Sheets',
+      visits,
+      11,
+    );
+  const candidates: OmniCandidate[] = [
+    tab(
+      'a',
+      'https://docs.google.com/spreadsheets/d/12dS7h/edit?gid=0#gid=0',
+      'Meetwashing - NL liste - Google Sheets',
+      {
+        visitCount: 4,
+      },
+    ),
+    sheet('1', 5),
+    sheet('2', 4),
+    sheet('3', 4),
+    sheet('4', 3),
+    hist('https://docs.google.com/spreadsheets/d/1V2P7Gx/edit', sheet('0', 4).title, 4, 11),
+    hist('https://meet.google.com/home', 'Google Meet', 5, 0),
+    hist('https://meet.google.com/fuh-hrub-smc?authuser=0', 'Meet – Hacquisition x Novaprod', 5, 100),
+  ];
+  const run = (inputs: InputUse[] = []) =>
+    rankOmnibox({ query: 'google meet', now: NOW, candidates, typed: search, inputs });
+
+  it('Enter opens the site whose name was typed, not a document that starts with the same letters', () => {
+    const r = run();
+    expect(r.rows[0]?.id).toBe('history:https://meet.google.com/home');
+    expect(r.rows[0]?.group).toBe('top');
+  });
+
+  it('lists a document once, whatever sheet of it was visited', () => {
+    const titles = run()
+      .rows.filter((x) => x.group === 'nav')
+      .map((x) => x.title);
+    expect(titles.filter((t) => t.startsWith('Meetwashing x Hacquisition'))).toHaveLength(1);
+  });
+
+  it('keeps open tabs apart even when they show the same document', () => {
+    const twice = [
+      tab('a', 'https://docs.example/d/1/edit?gid=1', 'Budget'),
+      tab('b', 'https://docs.example/d/1/edit?gid=2', 'Budget'),
+      tab('c', 'https://other.example/', 'Other', { current: true }),
+    ];
+    const r = rankOmnibox({ query: 'budget', now: NOW, candidates: twice, typed: search });
+    expect(ids(r).filter((i) => i.startsWith('tab:'))).toEqual(expect.arrayContaining(['tab:a', 'tab:b']));
+  });
+
+  it('does not take a tab for the default when the words are split between its title and its address', () => {
+    const r = rankOmnibox({
+      query: 'google meet',
+      now: NOW,
+      candidates: candidates.filter((c) => !c.url?.startsWith('https://meet.google.com/')),
+      typed: search,
+    });
+    expect(r.rows[0]?.kind).toBe('search');
+  });
+
+  it('the words in order beat a busier page where they are scattered', () => {
+    const r = rankOmnibox({
+      query: 'google agenda',
+      now: NOW,
+      candidates: [
+        hist('https://calendar.google.com/calendar/u/0/r', 'Google Agenda – Semaine du 28 décembre', 40, 0),
+        hist('https://docs.google.com/document/d/9/edit', 'Agenda de la réunion - Google Docs', 60, 0),
+      ],
+      typed: search,
+    });
+    expect(r.rows.find((x) => x.url)?.url).toBe('https://calendar.google.com/calendar/u/0/r');
+  });
+});
+
+describe('learnedByMistake', () => {
+  it('tells a pick the old default made from one the words point at', () => {
+    const sheet = 'https://docs.google.com/spreadsheets/d/12dS7h/edit?gid=0#gid=0';
+    expect(learnedByMistake('google meet', 'Meetwashing - NL liste - Google Sheets', sheet)).toBe(true);
+    expect(learnedByMistake('google meet', 'Google\u00a0Meet', 'https://meet.google.com/home')).toBe(false);
+    expect(
+      learnedByMistake('google ag', 'Google Agenda - Semaine du 28', 'https://calendar.google.com/r'),
+    ).toBe(false);
+    expect(learnedByMistake('gh', 'GitHub', 'https://github.com/')).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Spring, SPRING_CRISP, type SpringParams } from '@velair/shared';
 import { Sidebar } from '../components/Sidebar/Sidebar';
 import { Library } from '../library/Library';
-import { invoke, modKey, velair } from '../lib/api';
+import { invoke, isMac, modKey, velair } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { connectStore, selectActiveTab, useShell } from '../lib/store';
 import { applyTheme, systemPrefersDark } from '../lib/theme';
@@ -320,7 +320,7 @@ export function App() {
         />
         {!sidebarVisible && ready && <EdgeHint />}
         <main className={styles.content} data-testid="content" data-dnd-zone="content">
-          <div className={`${styles.grip} drag`} data-testid="content-grip" />
+          <div className={`${styles.grip} drag`} data-keep={isMac} data-testid="content-grip" />
           {findOpen && <FindBar onClose={closeFind} />}
           {!hasActive && ready && (
             <div className={styles.empty}>

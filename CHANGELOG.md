@@ -6,6 +6,20 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- ⌘W with no tab open closes the window.
+
+### Fixed
+
+- Command bar: typing a site's name finds the site. "google meet" opens Google Meet instead of a Google Sheet whose title starts with "Meet": whole words and words in the typed order now outrank scattered beginnings of words, and a page named exactly by what was typed can be what Enter opens.
+- Command bar: titles written with a no-break space ("Google Meet") match what is typed with an ordinary one.
+- Command bar: a document visited under several query strings (one per sheet of a spreadsheet) is listed once.
+- Command bar: picking another page for the same words halves what was learned before, and picks the old default had made by mistake are forgotten.
+- Import: history stays sealed per Space. An Arc profile's history goes to the Spaces of the matching Velair profile even when the sidebar is not imported in the same run, and is left out when there is no such profile; history from Chrome, Brave, Edge, Safari and Firefox files under the Space the import runs in, so the command bar finds it.
+- YouTube: the player loads again with the content blocker on. The blocker's page scripts ran in one shared scope and broke `Function.prototype.toString` for the whole page.
+- macOS: with the sidebar hidden, the window can be moved by its top edge (a strip above the page stays as a handle).
+
 ## [0.5.14] - 2026-12-28
 
 ### Fixed

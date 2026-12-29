@@ -1,3 +1,4 @@
+import { learnedByMistake } from '@velair/core';
 import type { Database } from 'better-sqlite3';
 
 export interface Migration {
@@ -142,6 +143,22 @@ migrations.push({
   version: 6,
   up: (db) => {
     db.exec(`UPDATE history SET favicon = 'velair://' || substr(favicon, 8) WHERE favicon LIKE 'vela://%'`);
+  },
+});
+
+// Enter used to open an open tab that only held the typed words scattered over its title and
+// address ("google meet" → a sheet named "Meetwashing"), and the bar then learned that pick and
+// kept serving it. Those picks go; what the words do point at stays.
+migrations.push({
+  version: 7,
+  up: (db) => {
+    const rows = db
+      .prepare(
+        `SELECT i.rowid AS id, i.input, i.url, h.title FROM input_history i JOIN history h ON h.url = i.url`,
+      )
+      .all() as { id: number; input: string; url: string; title: string }[];
+    const forget = db.prepare('DELETE FROM input_history WHERE rowid = ?');
+    for (const r of rows) if (learnedByMistake(r.input, r.title, r.url)) forget.run(r.id);
   },
 });
 

@@ -7,6 +7,9 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { PrefsStore } from './prefs';
+import { scopedScriptlet } from './scriptletScope';
+
+type InjectEvent = Parameters<ElectronBlocker['onInjectCosmeticFilters']>[0];
 
 const PRELOAD_PATH = createRequire(__filename).resolve('@ghostery/adblocker-electron-preload');
 const REFRESH_MS = 24 * 3600 * 1000;
@@ -165,7 +168,17 @@ export class ContentBlocker {
           !this.prefs.value.blockerEnabled
             ? undefined
             : this.engine?.onInjectCosmeticFilters(
-                event,
+                // The adapter only reads these three fields; the stand-in sender scopes each scriptlet.
+                {
+                  frameId: event.frameId,
+                  processId: event.processId,
+                  sender: {
+                    insertCSS: (css: string, options?: Electron.InsertCSSOptions) =>
+                      event.sender.insertCSS(css, options),
+                    executeJavaScript: (code: string, userGesture?: boolean) =>
+                      event.sender.executeJavaScript(scopedScriptlet(code), userGesture),
+                  },
+                } as unknown as InjectEvent,
                 url,
                 msg as Parameters<ElectronBlocker['onInjectCosmeticFilters']>[2],
               ),

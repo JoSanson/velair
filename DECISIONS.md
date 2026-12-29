@@ -526,3 +526,33 @@ Where a `.drag` area's press reaches the page, the renderer asks main to move th
 window and feed back. The mini window draws its own controls like the main window. Its green button
 is not full screen: it moves the live page (no reload) into the main window it covers most, else the
 most recent one on its display. Torn-off windows are ordinary main windows and keep full screen.
+
+## D052 — macOS keeps a strip above the page when the sidebar is hidden
+With the sidebar hidden the page reached the top of the window, and macOS has no top bar: nothing
+was left to move the window by, short of opening the hover sidebar. The 8 px strip that sits above
+the page with the sidebar docked now stays when it is hidden (not in full screen), in the colour of
+the edge rail. The page keeps its top edge through the sidebar slide. Other platforms have the top
+bar and still go edge to edge below it.
+
+## D053 — The command bar ranks what the words name above what merely contains them
+"google meet" opened a Google Sheet called "Meetwashing": "meet" matched the start of its title as
+well as a whole word would, "google" was found in its address or at the end of its title, an open tab
+with such a match was what Enter opened, and the pick was then learned and served first for good.
+Now: every kind of space is a space and only letters and digits make words (Google writes
+"Google\u00a0Meet"); words found out of the typed order, or split between title and address, score
+lower (below what an open tab needs to be the default); a query that is a page's whole title or the
+name of its site (`meet.google.com` for "google meet") gets a bonus and may be the default after a
+single recent visit; other whole-word title matches get a smaller one. Rows that differ only by
+their query string and share a title are one result (open tabs stay apart). Learning: a different
+pick for the same input halves the others, and migration 7 drops learned picks of two words or more
+that the new matcher does not consider a strong match, since the old default made them (one-word
+inputs match as before and are kept).
+
+## D054 — Imported history is sealed like the rest (completes D030)
+The owner confirmed that Spaces stay sealed, imports included. Two leaks are closed. An Arc history
+import without the sidebar in the same run had no profile mapping and poured every Arc profile into
+the Spaces that use no profile: the profile is now found by its name, and a profile Velair does not
+know is left out. History from browsers without Spaces (Chrome, Brave, Edge, Safari, Firefox) had no
+Space at all and never showed in the command bar: it files under the Space the import runs in, as
+its bookmarks do. Rows imported before D030 keep no Space; importing the Arc history again gives
+them the Spaces of their profile (the upsert adds the presence, counts are not doubled).

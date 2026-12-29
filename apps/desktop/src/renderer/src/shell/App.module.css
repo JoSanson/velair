@@ -91,6 +91,14 @@
   height: calc(8px * var(--reveal, 1));
 }
 
+/* No top bar on macOS: with the sidebar hidden this strip is the only handle, so it stays, in the
+   colour of the edge rail. */
+.grip[data-keep='true'] {
+  height: 8px;
+  background: var(--panel-bg);
+  opacity: calc(1 - var(--reveal, 1));
+}
+
 .empty {
   position: absolute;
   /* --reveal is 1 with the sidebar docked, 0 hidden, and slides between the two (App.tsx). */

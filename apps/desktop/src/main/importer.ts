@@ -42,7 +42,7 @@ import {
   type FirefoxBookmarkRow,
   type FirefoxHistoryRow,
 } from './importers/firefox';
-import type { HistoryEntryIn } from './importers/history';
+import { historySpacesForProfile, type HistoryEntryIn } from './importers/history';
 import { parsePlistXml } from './importers/plist';
 import {
   SAFARI_HISTORY_SQL,
@@ -338,7 +338,7 @@ function commitTree(ctx: AppContext, roots: BookmarkFolder[]): number {
 }
 
 /** `spaceIds`: the Spaces the pages count as visited from (history is sealed per Space, D030). */
-function upsertHistory(ctx: AppContext, entries: HistoryEntryIn[], spaceIds: Id[] = []): number {
+function upsertHistory(ctx: AppContext, entries: HistoryEntryIn[], spaceIds: Id[]): number {
   const insert = ctx.db.prepare(
     `INSERT INTO history (url, title, favicon, last_visit, visit_count) VALUES (?, ?, NULL, ?, ?)
      ON CONFLICT(url) DO UPDATE SET visit_count = MAX(visit_count, excluded.visit_count), last_visit = MAX(last_visit, excluded.last_visit),
@@ -390,7 +390,7 @@ function importChromiumBookmarks(ctx: AppContext, file: string): number {
   return commitTree(ctx, chromeBookmarksToTree(data));
 }
 
-async function importChromiumHistory(ctx: AppContext, file: string, spaceIds: Id[] = []): Promise<number> {
+async function importChromiumHistory(ctx: AppContext, file: string, spaceIds: Id[]): Promise<number> {
   const rows = await withSqliteCopy(
     file,
     (db) =>
@@ -585,9 +585,9 @@ async function importSafariBookmarks(ctx: AppContext, file: string): Promise<num
   return root ? commitTree(ctx, safariBookmarksToTree(root)) : 0;
 }
 
-async function importSafariHistory(ctx: AppContext, file: string): Promise<number> {
+async function importSafariHistory(ctx: AppContext, file: string, spaceIds: Id[]): Promise<number> {
   const rows = await withSqliteCopy(file, (db) => db.prepare(SAFARI_HISTORY_SQL).all() as SafariHistoryRow[]);
-  return upsertHistory(ctx, safariHistoryToEntries(rows));
+  return upsertHistory(ctx, safariHistoryToEntries(rows), spaceIds);
 }
 
 async function importFirefoxBookmarks(ctx: AppContext, file: string): Promise<number> {
@@ -598,12 +598,12 @@ async function importFirefoxBookmarks(ctx: AppContext, file: string): Promise<nu
   return commitTree(ctx, firefoxRowsToTree(rows));
 }
 
-async function importFirefoxHistory(ctx: AppContext, file: string): Promise<number> {
+async function importFirefoxHistory(ctx: AppContext, file: string, spaceIds: Id[]): Promise<number> {
   const rows = await withSqliteCopy(
     file,
     (db) => db.prepare(FIREFOX_HISTORY_SQL).all() as FirefoxHistoryRow[],
   );
-  return upsertHistory(ctx, firefoxHistoryToEntries(rows));
+  return upsertHistory(ctx, firefoxHistoryToEntries(rows), spaceIds);
 }
 
 function describe(ctx: AppContext, err: unknown, source: BrowserImportSourceId): string {
@@ -628,6 +628,8 @@ export async function runImport(
   const result: ImportResult = { bookmarks: 0, history: 0 };
   if (files.error) return { ...result, error: ctx.i18n.t('pages.import.safariAccess') };
   let profileMap: Record<string, Id | null> = {};
+  // A browser without Spaces: its history files under the Space the import runs in, like its bookmarks.
+  const here = [ctx.store.state.activeSpaceId];
   try {
     if (source === 'arc') {
       if (structure && files.structure) {
@@ -640,24 +642,23 @@ export async function runImport(
         result.profiles = counts.profiles;
       }
       if (history) {
-        // Arc keeps one History per profile: it lands in every Space that uses that profile.
+        // Arc keeps one History per profile: it lands in every Space that uses that profile, and
+        // nowhere when Velair has no such profile.
+        const names = localStateNames(files.localState);
         for (const h of files.histories ?? []) {
-          const profileId = profileMap[h.dir] ?? null;
-          const spaceIds = Object.values(ctx.store.state.spaces)
-            .filter((s) => (s.profileId ?? null) === profileId)
-            .map((s) => s.id);
-          result.history += await importChromiumHistory(ctx, h.file, spaceIds);
+          const spaceIds = historySpacesForProfile(ctx.store.state, h.dir, profileMap, names);
+          if (spaceIds) result.history += await importChromiumHistory(ctx, h.file, spaceIds);
         }
       }
     } else if (source === 'safari') {
       if (bookmarks && files.bookmarks) result.bookmarks = await importSafariBookmarks(ctx, files.bookmarks);
-      if (history && files.history) result.history = await importSafariHistory(ctx, files.history);
+      if (history && files.history) result.history = await importSafariHistory(ctx, files.history, here);
     } else if (source === 'firefox') {
       if (bookmarks && files.bookmarks) result.bookmarks = await importFirefoxBookmarks(ctx, files.bookmarks);
-      if (history && files.history) result.history = await importFirefoxHistory(ctx, files.history);
+      if (history && files.history) result.history = await importFirefoxHistory(ctx, files.history, here);
     } else {
       if (bookmarks && files.bookmarks) result.bookmarks = importChromiumBookmarks(ctx, files.bookmarks);
-      if (history && files.history) result.history = await importChromiumHistory(ctx, files.history);
+      if (history && files.history) result.history = await importChromiumHistory(ctx, files.history, here);
     }
     if ((passwords || cookies) && files.secrets?.length) {
       const password = await safeStoragePassword(source);
