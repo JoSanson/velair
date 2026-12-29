@@ -226,7 +226,12 @@ function activateTab(state: CoreState, id: Id, now: number, inSpace?: Id): CoreS
   const spaceId = shared ? inSpace : (tab.spaceId ?? state.activeSpaceId);
   if (!state.spaces[spaceId]) return state;
   let next = stampLeaving(state, [spaceId, state.activeSpaceId], now);
-  next = updateSpace(next, spaceId, (s) => ({ ...s, activeTabId: id }));
+  // A split decides what is on screen: showing a tab that is not one of its panes ends it (D055).
+  next = updateSpace(next, spaceId, (s) => ({
+    ...s,
+    activeTabId: id,
+    split: s.split?.panes.includes(id) ? s.split : null,
+  }));
   next = updateTab(next, id, (t) => ({ ...t, lastActiveAt: now }));
   next = touchMru(next, id);
   return { ...next, activeSpaceId: spaceId };

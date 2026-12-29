@@ -932,6 +932,25 @@ describe('maintenance/autoArchive', () => {
 });
 
 describe('split', () => {
+  it('ends when a tab outside it is shown, and stays when one of its panes is', () => {
+    let s = withToday(4);
+    s = reduce(s, { type: 'split/add', spaceId: 's1', tabId: 't1' });
+    const panes = sp(s).split?.panes ?? [];
+    expect(panes).toHaveLength(2);
+    const inside = reduce(s, { type: 'tab/activate', id: 't1', now: NOW });
+    expect(sp(inside).split?.panes).toEqual(panes);
+    const outside = reduce(s, { type: 'tab/activate', id: 't2', now: NOW });
+    expect(sp(outside).split).toBeNull();
+    expect(visibleTabIds(outside, 's1')).toEqual(['t2']);
+    const opened = reduce(s, {
+      type: 'tab/open',
+      tab: createTab({ url: 'https://new.example', spaceId: 's1', now: NOW }),
+      activate: true,
+    });
+    expect(sp(opened).split).toBeNull();
+    expect(visibleTabIds(opened, 's1')).toEqual([sp(opened).activeTabId]);
+  });
+
   it('add builds from the active tab, honours index, caps at 4 panes', () => {
     let s = withToday(5);
     s = reduce(s, { type: 'split/add', spaceId: 's1', tabId: 't1' });

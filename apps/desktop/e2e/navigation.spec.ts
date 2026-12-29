@@ -153,6 +153,36 @@ test.describe('split view', () => {
       .poll(async () => (await velair.state()).spaces[(await velair.state()).activeSpaceId]?.split)
       .toBeNull();
   });
+
+  test('clicking a tab outside the split shows it', async ({ velair, fixtures }) => {
+    await velair.openTab(`${fixtures}/page/Other`);
+    await velair.openTab(`${fixtures}/page/Left`);
+    await velair.command('splitView');
+    const input = (await velair.overlay()).getByTestId('command-input');
+    await input.fill(`${fixtures}/page/Right`);
+    await input.press('Enter');
+    const split = async (): Promise<number | null> => {
+      const st = await velair.state();
+      return st.spaces[st.activeSpaceId]?.split?.panes.length ?? null;
+    };
+    await expect.poll(split).toBe(2);
+    await velair.overlayHidden();
+    await velair.shell.locator('[data-tab-id]', { hasText: 'Other' }).click();
+    await expect.poll(split).toBeNull();
+    // The window shows that page alone, at the width of the whole content area.
+    await expect
+      .poll(() =>
+        velair.app.evaluate(({ BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows()[0];
+          return (
+            win?.contentView.children
+              .filter((c) => c.getVisible() && c.getBounds().width > 100)
+              .map((c) => (c as Electron.WebContentsView).webContents.getURL()) ?? []
+          );
+        }),
+      )
+      .toEqual([`${fixtures}/page/Other`]);
+  });
 });
 
 test.describe('peek', () => {
