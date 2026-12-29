@@ -400,7 +400,7 @@ describe('a product name against look-alike documents', () => {
     const r = rankOmnibox({
       query: 'google meet',
       now: NOW,
-      candidates: candidates.filter((c) => !c.url?.includes('meet.google.com')),
+      candidates: candidates.filter((c) => !c.url?.startsWith('https://meet.google.com/')),
       typed: search,
     });
     expect(r.rows[0]?.kind).toBe('search');
@@ -416,7 +416,7 @@ describe('a product name against look-alike documents', () => {
       ],
       typed: search,
     });
-    expect(r.rows.find((x) => x.url)?.url).toContain('calendar.google.com');
+    expect(r.rows.find((x) => x.url)?.url).toBe('https://calendar.google.com/calendar/u/0/r');
   });
 });
 
