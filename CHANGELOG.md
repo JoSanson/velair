@@ -6,6 +6,10 @@ All notable changes to Velair are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- YouTube: the player loads again with the content blocker on. The blocker's page scripts ran in one shared scope and broke `Function.prototype.toString` for the whole page.
+
 ## [0.5.14] - 2026-12-28
 
 ### Fixed
